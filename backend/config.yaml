@@ -1,10 +1,15 @@
 models:
   flagship: gpt-4.1
-  mini: gpt-4.1
+  mini: gpt-4.1-mini
+  embedding: text-embedding-3-small
 
 tenants:
   client-a:
     role: flagship
+    rag: true
+  client-b:
+    role: mini
+    rag: false
 
 
     

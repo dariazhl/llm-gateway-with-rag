@@ -60,8 +60,71 @@ See `docs/architecture.md`
 * **Tenant isolation** via JWT (`tenant` claim)
 * **Model routing** per tenant 
 * **Basic rate limiting**
-* **Observability** 
+* **Observability**
+* **RAG** (per-tenant retrieval-augmented generation)
 
+---
+
+## RAG
+
+RAG allows the gateway to inject relevant context from a private knowledge base into each request before it reaches the model. 
+
+**How it works:**
+
+```
+User message → embed → cosine similarity → top-k docs → system prompt → model
+```
+
+1. The user's last message is embedded using `text-embedding-3-small`
+2. The embedding is compared against all stored docs for that tenant using cosine similarity
+3. If the top match exceeds a relevance threshold (score > 0.75), the top 3 docs are injected as a system message
+4. The augmented request is forwarded to the model
+
+RAG is configured per tenant in `config.yaml`:
+
+```yaml
+tenants:
+  client-a:
+    role: flagship
+    rag: true
+  client-b:
+    role: mini
+    rag: false
+```
+
+**Seeding the knowledge base:**
+
+Docs are embedded offline and stored in `backend/app/rag/docs.json`. To seed:
+
+```bash
+docker compose exec backend python3 -m app.rag.seed
+```
+
+`seed.py` defines the documents, calls the Azure embedding deployment for each one, and persists the text + vector + tenant to the JSON store:
+
+```python
+docs = [
+    "Project Z uses protocol ALPHA-739",
+    "The internal codename for system X is ORBITAL-DELTA",
+    "Project Y uses the alias BLUE-TIGER-91"
+]
+
+for d in docs:
+    emb = embed(d, config)
+    add_doc(d, emb, tenant="client-a")
+```
+
+**Relevant files:**
+
+| File | Role |
+|------|------|
+| `app/rag/seed.py` | Embeds documents and writes them to the store |
+| `app/rag/embed.py` | Calls Azure `text-embedding-3-small` |
+| `app/rag/store.py` | Reads/writes `docs.json` |
+| `app/rag/retriever.py` | Cosine similarity ranking |
+| `app/api/chat.py` | Orchestrates RAG per request |
+
+![](docs/diagrams/demo-rag.png)
 ---
 
 ## Run
@@ -125,12 +188,11 @@ terraform apply
 
 ## Next Steps (v2)
 
-* evaluation-driven routing (LLM evals)
+* LLM evals
 * multi-provider support (OpenAI / Anthropic / local)
 * distributed rate limiting (Redis)
 * external identity provider (Auth0 / Entra ID)
 * vector database integration (e.g. FAISS / Azure AI Search)
-* RAG
 
 ![](docs/diagrams/V2.png)
 ---

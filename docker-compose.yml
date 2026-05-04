@@ -5,14 +5,18 @@ services:
       - "8001:8000"
     env_file:
       - .env
+    volumes:
+      - ./backend:/app         
 
   openwebui:
     image: ghcr.io/open-webui/open-webui:main
     ports:
       - "3001:8080"
     environment:
+      - ENABLE_SIGNUP=false
+      - WEBUI_AUTH=false
       - OPENAI_API_BASE_URL=http://backend:8000
-      - OPENAI_API_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0ZW5hbnQiOiJjbGllbnQtYSJ9.kcK988V2I1ElIho9WUHDAneUWzaORDJoFDaC0iM00gY
+      - OPENAI_API_KEY=${WEBUI_BEARER_TOKEN}
     depends_on:
       - backend
 
