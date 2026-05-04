@@ -1,0 +1,10 @@
+models:
+  flagship: gpt-4.1
+  mini: gpt-4.1
+
+tenants:
+  client-a:
+    role: flagship
+
+
+    
